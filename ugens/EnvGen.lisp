@@ -60,16 +60,6 @@
    (release-node :initarg :release-node :accessor release-node)
    (loop-node :initarg :loop-node :accessor loop-node)))
 
-(defmethod initialize-instance :after ((self env) &key)
-  (with-slots (levels times curve-number release-node loop-node) self
-    (assert (= (1- (length levels)) (length times)) (levels times)
-	    "~D times were provided, but the envelope has ~D segments."
-	    (length times) (1- (length levels)))
-    (assert (>= (length times) (length curve-number)) (times curve-number)
-	    "~D curves were provided, but the envelope only has ~D segments."
-	    (length curve-number) (length times))))
-
-
 
 (defmethod floatfy ((object env))
   (map 'list #'(lambda (seg) (float seg 1.0)) (alexandria:ensure-car (make-env-array-from-env object))))
@@ -125,19 +115,22 @@
 	  (destructuring-bind (lvs tms cns cvs)
 	      deep-lst
 	    (flet ((wrap (idx lst)
-		     (nth (mod idx (length lst)) lst)))
+		     (nth (mod idx (length lst)) lst))
+		   (clip (lst size)
+		     (if (> (length lst) size) (subseq lst 0 size) lst)))
 	      (let ((env-arrays (loop for i from 0 below (apply #'max (mapcar #'length deep-lst))
-				      collect (let* ((env-array (make-array 3)))
+				      collect (let* ((env-array (make-array 3))
+						     (size (1- (length (wrap i lvs)))))
 						(setf (aref env-array 0) (car (wrap i lvs))
-						      (aref env-array 1) (length (wrap i tms))
+						      (aref env-array 1) size
 						      (aref env-array 2)
 						      (alexandria:flatten
 							     (lst-operation
 							      (list
 							       (cdr (wrap i lvs))
-							       (wrap i tms)
-							       (wrap i cns)
-							       (wrap i cvs)))))
+							       (clip (wrap i tms) size)
+							       (clip (wrap i cns) size)
+							       (clip (wrap i cvs) size)))))
 						env-array))))
 		(setf env-arrays (lst-operation (list release-node loop-node env-arrays)))
 		(mapcar #'(lambda (e)
