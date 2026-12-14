@@ -151,12 +151,15 @@
 			env-arrays)))))))))
 
 (defun env (levels times &optional (curve :lin) (release-node -99) (loop-node -99))
-  (let* ((curves (alexandria:ensure-list curve))
-	 (times (alexandria:ensure-list times))
+  (let* ((levels (alexandria:ensure-cons levels))
+	 (curves (alexandria:ensure-cons curve))
+	 (times (alexandria:ensure-cons times))
 	 (curve-value
 	   (loop for curve in curves
 		 collect
 		 (etypecase curve (symbol 0) (number curve) (ugen curve)))))
+    (assert (not (or (member nil levels) (member nil curves) (member nil times) (member nil curve-value))) nil
+	    "Env's segments are not supported NIL")
     (make-instance 'env :levels levels :times times :curve-number (env-shape-numbers curves)
 			:curve-value curve-value
 			:release-node release-node :loop-node loop-node)))
